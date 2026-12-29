@@ -16,9 +16,12 @@ fn manager_settings_apply_to_all_commands() {
             .output()
             .unwrap()
     };
-    assert_eq!(run(&["managers"]).stdout, b"pnpm\nmise\nbrew\n");
+    assert_eq!(run(&["managers"]).stdout, b"pnpm\nmise\nbrew\nnpm\n");
     fs::write(&file, "[managers.brew]\nenabled = false").unwrap();
-    assert_eq!(run(&["managers"]).stdout, b"pnpm\nmise\nbrew (disabled)\n");
+    assert_eq!(
+        run(&["managers"]).stdout,
+        b"pnpm\nmise\nbrew (disabled)\nnpm\n"
+    );
     let auto = run(&["check"]);
     assert!(!String::from_utf8_lossy(&auto.stderr).contains("brew"));
     for args in [

@@ -29,21 +29,21 @@ fn main() -> ExitCode {
     match command {
         Some("managers") if args.len() == 1 => {
             for m in MANAGERS {
-                let suffix = if config.enabled(m.name) {
+                let suffix = if config.enabled(m.name()) {
                     ""
                 } else {
                     " (disabled)"
                 };
-                println!("{}{suffix}", m.name);
+                println!("{}{suffix}", m.name());
             }
         }
         Some("upgrade") if args.len() == 3 || (args.len() == 4 && args[3] == "--apply") => {
-            let Some(m) = MANAGERS.iter().find(|m| m.name == args[1]) else {
+            let Some(m) = MANAGERS.iter().find(|m| m.name() == args[1]) else {
                 eprintln!("Unknown manager; run updater managers");
                 return ExitCode::from(2);
             };
             if let Err(e) = m.upgrade(&args[2], args.len() == 4) {
-                eprintln!("{}: {e}", m.name);
+                eprintln!("{}: {e}", m.name());
                 return ExitCode::FAILURE;
             }
         }
@@ -52,25 +52,25 @@ fn main() -> ExitCode {
             let mut failed = false;
             for m in MANAGERS {
                 if let Some(name) = args.get(1) {
-                    if name != m.name {
+                    if name != m.name() {
                         continue;
                     }
-                } else if !config.enabled(m.name) || !(m.detect)() {
+                } else if !config.enabled(m.name()) || !m.detect() {
                     continue;
                 }
                 match m.check() {
                     Ok(rows) => {
                         checked += 1;
-                        println!("{}: {} outdated", m.name, rows.len());
+                        println!("{}: {} outdated", m.name(), rows.len());
                         for row in rows {
                             println!("  {}  {} -> {}", row.name, row.current, row.candidate);
                         }
                     }
                     Err(e) if args.len() == 1 && e.kind() == std::io::ErrorKind::NotFound => {
-                        eprintln!("{}: not installed, skipped", m.name)
+                        eprintln!("{}: not installed, skipped", m.name())
                     }
                     Err(e) => {
-                        eprintln!("{}: {e}", m.name);
+                        eprintln!("{}: {e}", m.name());
                         failed = true;
                     }
                 }
