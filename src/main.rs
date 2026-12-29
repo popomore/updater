@@ -1,3 +1,4 @@
+mod config;
 mod managers;
 use managers::MANAGERS;
 use std::{env, process::ExitCode};
@@ -6,11 +7,34 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let usage =
         "updater check [MANAGER] | updater managers | updater upgrade MANAGER NAME [--apply]";
-    match args.first().map(String::as_str) {
-        None | Some("--help" | "-h") => println!("{usage}"),
+    let command = args.first().map(String::as_str);
+    if matches!(command, None | Some("--help" | "-h")) {
+        println!("{usage}");
+        return ExitCode::SUCCESS;
+    }
+    let config = match config::Config::load() {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(2);
+        }
+    };
+    if let Some(name) = args.get(1)
+        && matches!(command, Some("check" | "upgrade"))
+        && !config.enabled(name)
+    {
+        eprintln!("{name}: disabled in configuration");
+        return ExitCode::from(2);
+    }
+    match command {
         Some("managers") if args.len() == 1 => {
             for m in MANAGERS {
-                println!("{}", m.name);
+                let suffix = if config.enabled(m.name) {
+                    ""
+                } else {
+                    " (disabled)"
+                };
+                println!("{}{suffix}", m.name);
             }
         }
         Some("upgrade") if args.len() == 3 || (args.len() == 4 && args[3] == "--apply") => {
@@ -31,7 +55,7 @@ fn main() -> ExitCode {
                     if name != m.name {
                         continue;
                     }
-                } else if !(m.detect)() {
+                } else if !config.enabled(m.name) || !(m.detect)() {
                     continue;
                 }
                 match m.check() {

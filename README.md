@@ -1,15 +1,10 @@
 # updater
 
-Rust 2024 CLI，统一查看项目依赖、开发环境和开发工具的可用更新。支持单项升级，默认预览；不负责发版。
+Check and upgrade project dependencies, development runtimes, and tools using the package managers you already have. Updater uses each manager's own registry and authentication settings.
 
-```sh
-updater upgrade pnpm semver          # 在项目内预览兼容更新
-updater upgrade pnpm semver --apply  # 再次检查并执行
-updater upgrade mise node            # 预览 mise upgrade --no-prune node
-updater upgrade brew ripgrep         # 预览 brew upgrade --formula ripgrep
-```
+## Quick start
 
-`upgrade` 每次重新查询，候选版本不是锁定版本。pnpm 使用 `outdated --compatible` 和 `update --ignore-scripts`，不主动跨越声明范围，依赖构建脚本不会执行。原生管理器可能同时修改关联依赖、锁文件或全局环境。仅在可信目录运行。执行后复查目标是否仍列为过期，不保证精确安装版本，不自动回滚。
+Build with a current stable Rust toolchain. Run the binary from a trusted project directory with your managers on `PATH`.
 
 ```sh
 cargo build --locked
@@ -18,10 +13,32 @@ cargo build --locked
 ./target/debug/updater check brew
 ```
 
-在可信项目目录内运行。默认调用 PATH 中可用的 `mise outdated --json`、`brew outdated --json=v2 --formula`，当前目录有 `pnpm-lock.yaml` 时还会调用 `pnpm outdated --format json`。指定管理器会跳过自动检测。检查可能联网，原生工具可能更新缓存或加载项目配置。任一检查失败或没有可用管理器时返回非零。
+`check` runs `mise outdated --json` and `brew outdated --json=v2 --formula` when available. It also runs `pnpm outdated --format json` when the current directory contains `pnpm-lock.yaml`. Naming a manager skips automatic detection. Checks can access the network, update caches, and load project configuration. A failed check or no matching manager results in a nonzero exit code.
 
-## 扩展
+## Upgrade one target
 
-在 `src/managers.rs` 注册 Manager，提供检测、原生命令参数、JSON 解析器和测试。候选版本取自管理器报告，不保证符合统一策略（例如 pnpm latest 可能跨大版本）。
+```sh
+updater upgrade pnpm semver          # Preview a compatible update
+updater upgrade pnpm semver --apply  # Check again, apply, then recheck
+updater upgrade mise node            # Preview mise upgrade --no-prune node
+updater upgrade brew ripgrep         # Preview brew upgrade --formula ripgrep
+```
 
-不重复配置 Source：包名和作用域到 registry 的映射归原生工具管理。只有当多个管理器需要自行查询同一服务时才提取共享客户端。单个目标按原生规则选源，不合并不同源的版本。
+Without `--apply`, `upgrade` only previews the command. The candidate version is not locked. For pnpm, `check` shows the latest release, but `upgrade` uses `outdated --compatible` and `update --ignore-scripts` to respect declared ranges and skip dependency build scripts.
+
+Native managers can change related dependencies, lockfiles, and global tools. After an upgrade, updater checks whether the target is still reported as outdated. It does not verify the exact installed version or roll back changes.
+
+## Configuration
+
+All managers are enabled by default. To skip a manager, create `~/.config/updater/config.toml` (or `$XDG_CONFIG_HOME/updater/config.toml` if the variable is an absolute path):
+
+```toml
+[managers.brew]
+enabled = false
+```
+
+`updater managers` marks disabled managers. Automatic checks skip them, and explicit checks and upgrades reject them. Remove the entry or set `enabled = true` to re-enable the manager. Unknown manager names, unknown settings, and invalid TOML stop the command before any manager runs.
+
+## Adding a manager
+
+Register a manager in `src/managers.rs` with detection logic, native command arguments, a JSON parser, and tests. Keep registry selection in the native manager rather than duplicating source configuration.
