@@ -32,7 +32,7 @@ impl Config {
         };
         let config: Self = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         for name in config.managers.keys() {
-            if !MANAGERS.iter().any(|m| m.name == name) {
+            if !MANAGERS.iter().any(|m| m.name() == name) {
                 return Err(format!("{}: unknown manager {name}", path.display()));
             }
         }

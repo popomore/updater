@@ -15,6 +15,8 @@ cargo build --locked
 
 `check` runs `mise outdated --json` and `brew outdated --json=v2 --formula` when available. It also runs `pnpm outdated --format json` when the current directory contains `pnpm-lock.yaml`. Naming a manager skips automatic detection. Checks can access the network, update caches, and load project configuration. A failed check or no matching manager results in a nonzero exit code.
 
+Automatic checks also run `npm outdated --global --json` when npm is available. `updater check npm` inspects the active npm global prefix, not local dependencies. Use `[managers.npm]` with `enabled = false` to opt out.
+
 ## Upgrade one target
 
 ```sh
@@ -41,4 +43,4 @@ enabled = false
 
 ## Adding a manager
 
-Register a manager in `src/managers.rs` with detection logic, native command arguments, a JSON parser, and tests. Keep registry selection in the native manager rather than duplicating source configuration.
+Implement `Manager` in a new module under `src/managers/`, then register it in `MANAGERS` in `src/managers.rs`. Provide the native command arguments, JSON parser, and tests. Override detection and exit-code handling when needed. The shared runner handles previews, explicit execution, and post-checks. Keep registry selection in the native manager rather than duplicating source configuration.
