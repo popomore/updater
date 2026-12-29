@@ -1,3 +1,4 @@
+mod check;
 mod config;
 mod managers;
 use managers::MANAGERS;
@@ -42,7 +43,7 @@ fn main() -> ExitCode {
                 eprintln!("Unknown manager; run updater managers");
                 return ExitCode::from(2);
             };
-            if let Err(e) = m.upgrade(&args[2], args.len() == 4) {
+            if let Err(e) = m.upgrade(&args[2], args.len() == 4, config.timeout()) {
                 eprintln!("{}: {e}", m.name());
                 return ExitCode::FAILURE;
             }
@@ -50,7 +51,9 @@ fn main() -> ExitCode {
         Some("check") if args.len() <= 2 => {
             let mut checked = 0;
             let mut failed = false;
-            for m in MANAGERS {
+            let timeout = config.timeout();
+            let mut jobs = Vec::new();
+            for &m in MANAGERS {
                 if let Some(name) = args.get(1) {
                     if name != m.name() {
                         continue;
@@ -58,7 +61,13 @@ fn main() -> ExitCode {
                 } else if !config.enabled(m.name()) || !m.detect() {
                     continue;
                 }
-                match m.check() {
+                jobs.push((m, std::thread::spawn(move || m.check(timeout))));
+            }
+            for (m, job) in jobs {
+                match job
+                    .join()
+                    .unwrap_or_else(|_| Err(std::io::Error::other("check worker panicked")))
+                {
                     Ok(rows) => {
                         checked += 1;
                         println!("{}: {} outdated", m.name(), rows.len());
