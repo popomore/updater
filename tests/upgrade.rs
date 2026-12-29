@@ -24,6 +24,7 @@ esac
         Command::new(env!("CARGO_BIN_EXE_updater"))
             .current_dir(&dir)
             .env("PATH", &dir)
+            .env("XDG_CONFIG_HOME", &dir)
             .env("STALE", stale)
             .args(["upgrade", "pnpm"])
             .args(args)
