@@ -7,6 +7,7 @@ use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
 pub struct Config {
     #[serde(default)]
     managers: BTreeMap<String, Settings>,
+    check_timeout_secs: Option<std::num::NonZeroU32>,
 }
 
 #[derive(Deserialize)]
@@ -37,6 +38,10 @@ impl Config {
             }
         }
         Ok(config)
+    }
+
+    pub fn timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.check_timeout_secs.map_or(60, |v| v.get() as u64))
     }
 
     pub fn enabled(&self, name: &str) -> bool {

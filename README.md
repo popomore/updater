@@ -34,7 +34,12 @@ Native managers can change related dependencies, lockfiles, and global tools. Af
 
 All managers are enabled by default. To skip a manager, create `~/.config/updater/config.toml` (or `$XDG_CONFIG_HOME/updater/config.toml` if the variable is an absolute path):
 
+Checks run concurrently and print results in `updater managers` order. If a check fails or times out, other results are still shown and the command exits with status 1. Each query has a separate 60-second timeout by default, including pre- and post-upgrade queries. The timeout never interrupts the actual upgrade. On Unix, a timeout stops the query's process group; elsewhere it stops only the direct child.
+
 ```toml
+# Optional positive integer, before any [managers.*] tables
+check_timeout_secs = 30
+
 [managers.brew]
 enabled = false
 ```

@@ -3,7 +3,7 @@ mod mise;
 mod npm;
 mod pnpm;
 
-use std::{io, process::Command};
+use std::{io, process::Command, time::Duration};
 
 pub struct Update {
     pub name: String,
@@ -32,7 +32,7 @@ pub trait Manager: Sync {
 }
 
 impl dyn Manager + '_ {
-    pub fn upgrade(&self, name: &str, apply: bool) -> io::Result<()> {
+    pub fn upgrade(&self, name: &str, apply: bool, timeout: Duration) -> io::Result<()> {
         if name.is_empty()
             || name.starts_with(['-', '.', '/'])
             || !name
@@ -41,7 +41,7 @@ impl dyn Manager + '_ {
         {
             return Err(io::Error::other("expected one literal package name"));
         }
-        let rows = self.query(true)?;
+        let rows = self.query(true, timeout)?;
         let mut matches = rows.iter().filter(|r| r.name == name);
         let row = matches
             .next()
@@ -62,7 +62,7 @@ impl dyn Manager + '_ {
         if !status.success() {
             return Err(io::Error::other(format!("upgrade failed: {status}")));
         }
-        if self.query(true)?.iter().any(|r| r.name == name) {
+        if self.query(true, timeout)?.iter().any(|r| r.name == name) {
             return Err(io::Error::other(
                 "target still reported outdated after upgrade",
             ));
@@ -71,12 +71,12 @@ impl dyn Manager + '_ {
         Ok(())
     }
 
-    pub fn check(&self) -> io::Result<Vec<Update>> {
-        self.query(false)
+    pub fn check(&self, timeout: Duration) -> io::Result<Vec<Update>> {
+        self.query(false, timeout)
     }
 
-    fn query(&self, compatible: bool) -> io::Result<Vec<Update>> {
-        let output = self.command().args(self.query_args(compatible)).output()?;
+    fn query(&self, compatible: bool, timeout: Duration) -> io::Result<Vec<Update>> {
+        let output = crate::check::run(self.command().args(self.query_args(compatible)), timeout)?;
         let parsed = self.parse(&output.stdout);
         let found = self
             .outdated_exit()
